@@ -13,6 +13,7 @@ from sklearn.metrics import accuracy_score
 # 2. Load Dataset
 fake = pd.read_csv("Fake.csv")
 true = pd.read_csv("True.csv")
+
 print("Fake news records:", len(fake))
 print("Real news records:", len(true))
 
@@ -20,10 +21,13 @@ print("Real news records:", len(true))
 fake["label"] = 0
 true["label"] = 1
 
-# 4. Combine Datasets
+# 4. Combine datasets
 data = pd.concat([fake, true])
-data = data.sample(frac=1).reset_index(drop=True)
-data = data.sample(10000)
+data = data.sample(frac=1).reset_index(drop=True).copy()
+
+# Use smaller data for faster training
+data = data.sample(10000).copy()
+
 print("Total dataset size:", len(data))
 
 # 5. Prepare Input Text
@@ -31,8 +35,8 @@ data["content"] = data["title"] + " " + data["text"]
 X = data["content"]
 y = data["label"]
 
-# 6. Convert Text to Numbers (TF-IDF)
-vectorizer = TfidfVectorizer(stop_words="english")
+# 6. Convert text to numbers
+vectorizer = TfidfVectorizer(stop_words="english", max_features=5000)
 X = vectorizer.fit_transform(X)
 
 # 7. Train Test Split
@@ -48,25 +52,29 @@ nb.fit(X_train, y_train)
 nb_pred = nb.predict(X_test)
 nb_acc = accuracy_score(y_test, nb_pred)
 
+# SVM
 svm = SVC()
 svm.fit(X_train, y_train)
 svm_pred = svm.predict(X_test)
 svm_acc = accuracy_score(y_test, svm_pred)
+
+# Random Forest
 rf = RandomForestClassifier()
 rf.fit(X_train, y_train)
 rf_pred = rf.predict(X_test)
 rf_acc = accuracy_score(y_test, rf_pred)
 
-# 9. Print Accuracy Results
+# 9. Print Accuracy
 print("\nModel Accuracy Results")
 print("----------------------")
-print("Naive Bayes Accuracy:", nb_acc)
-print("SVM Accuracy:", svm_acc)
-print("Random Forest Accuracy:", rf_acc)
+print("Naive Bayes Accuracy:", round(nb_acc*100,2), "%")
+print("SVM Accuracy:", round(svm_acc*100,2), "%")
+print("Random Forest Accuracy:", round(rf_acc*100,2), "%")
 
 # 10. Visualization
 models = ["Naive Bayes", "SVM", "Random Forest"]
 accuracies = [nb_acc, svm_acc, rf_acc]
+
 plt.bar(models, accuracies)
 plt.xlabel("Algorithms")
 plt.ylabel("Accuracy")
@@ -75,10 +83,22 @@ plt.show()
 
 # 11. User Input Prediction
 print("\nFake News Prediction System")
-user_news = input("Enter news text: ")
-news_vector = vectorizer.transform([user_news])
-prediction = rf.predict(news_vector)
-if prediction[0] == 0:
-    print("Prediction: Fake News")
-else:
-    print("Prediction: Real News")
+
+while True:
+
+    user_news = input("\nEnter news text (or type exit): ")
+
+    if user_news.lower() == "exit":
+        print("System Closed")
+        break
+
+    # Convert text to TF-IDF
+    news_vector = vectorizer.transform([user_news])
+
+    # Predict using Random Forest
+    prediction = rf.predict(news_vector)
+
+    if prediction[0] == 0:
+        print("Prediction: FAKE News ❌")
+    else:
+        print("Prediction: REAL News ✅")
